@@ -41,10 +41,15 @@ def instrument_django() -> None:
     """Instrument Django's request handling.
 
     Must run before the first request — ``AppConfig.ready()`` is the usual
-    place, or a ``settings.py`` import if you are less fussy.
+    place, or a ``settings.py`` import if you are less fussy. Its metrics
+    carry the route a request matched and not its path: see
+    :func:`~telemetry_juice.setup.use_stable_http_conventions`.
     """
     from opentelemetry.instrumentation.django import DjangoInstrumentor
 
+    from ..setup import use_stable_http_conventions
+
+    use_stable_http_conventions()
     DjangoInstrumentor().instrument()
 
 

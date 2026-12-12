@@ -8,7 +8,9 @@ from typing import Any
 def instrument_fastapi(app: Any, **kwargs: Any) -> None:
     """Auto-instrument a FastAPI app.
 
-    Creates a server span per request with method, route and status. Call
+    Creates a server span per request with method, route and status, and
+    metrics that carry the route and not the path (see
+    :func:`~telemetry_juice.setup.use_stable_http_conventions`). Call
     after :func:`~telemetry_juice.setup.configure`; harmless when
     telemetry is disabled, since the spans go to the no-op provider.
 
@@ -19,4 +21,7 @@ def instrument_fastapi(app: Any, **kwargs: Any) -> None:
     """
     from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 
+    from ..setup import use_stable_http_conventions
+
+    use_stable_http_conventions()
     FastAPIInstrumentor.instrument_app(app, **kwargs)

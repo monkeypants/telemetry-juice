@@ -58,6 +58,18 @@ instrument_fastapi(app, excluded_urls="/health,/ready")
 `SOLUTION` and `ENVIRONMENT`, plus `OTEL_EXPORTER_OTLP_PROTOCOL` (`grpc` by
 default, or `http/protobuf`).
 
+## HTTP server metrics
+
+`configure` has the HTTP server instrumentation write the semantic
+conventions' current names (`OTEL_SEMCONV_STABILITY_OPT_IN=http`, added to
+whatever else that variable asks for). A request's duration is
+`http.server.request.duration`, in seconds, with `http.route`, the pattern
+the request matched. Under the old names it was `http.server.duration`, in
+milliseconds, and Django under gunicorn put the path a request asked for on
+it, so each path a scanner tried was a sum the process kept until it
+restarted. Call `configure` before any instrumentation helper: the first
+instrumentor to start reads the variable, once.
+
 ## Logs
 
 This does not ship logs. It provides the shape a log pipeline expects: a

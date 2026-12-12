@@ -26,7 +26,7 @@ from importlib.metadata import version
 from .config import TelemetryConfig
 from .logging import ContractFormatter, add_trace_id
 from .metrics import get_meter
-from .setup import configure, current_config
+from .setup import configure, current_config, use_stable_http_conventions
 from .trace_context import (
     PinnedIdGenerator,
     extract_context,
@@ -49,6 +49,7 @@ __all__ = [
     "get_trace_id",
     "inject_context",
     "pinned_trace_id",
+    "use_stable_http_conventions",
 ]
 
 __version__ = version("telemetry-juice")
