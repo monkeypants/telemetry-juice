@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 from opentelemetry import metrics, trace
@@ -12,14 +13,53 @@ from .trace_context import PinnedIdGenerator
 
 _config: TelemetryConfig | None = None
 
+_SEMCONV_OPT_IN = "OTEL_SEMCONV_STABILITY_OPT_IN"
+
+
+def use_stable_http_conventions() -> None:
+    """Have the HTTP instrumentation write the current semantic conventions.
+
+    Under the old conventions, the duration and size metrics of an HTTP
+    server carry ``http.target``, the path a request asked for. The SDK
+    keeps one sum for each set of attributes it has seen until the process
+    ends, so a scanner asking for a new path on every request grows every
+    process it reaches, and the collector it reports to, without bound.
+    The current conventions carry ``http.route``, the pattern a request
+    matched, which the application defines; a request that matches no
+    pattern has none. The metric is then ``http.server.request.duration``,
+    in seconds, where it was ``http.server.duration`` in milliseconds.
+
+    The instrumentation reads the choice from the environment once, when
+    the first instrumentor starts, so :func:`configure` calls this before
+    anything else. It adds ``http`` to what is already asked for, and
+    leaves a choice of ``http`` or ``http/dup`` that is already there
+    alone. ``http/dup`` writes the old metrics too, path and all.
+
+    Example:
+        >>> import os
+        >>> os.environ["OTEL_SEMCONV_STABILITY_OPT_IN"] = "database"
+        >>> use_stable_http_conventions()
+        >>> os.environ["OTEL_SEMCONV_STABILITY_OPT_IN"]
+        'database,http'
+        >>> del os.environ["OTEL_SEMCONV_STABILITY_OPT_IN"]
+    """
+    asked = [
+        s.strip() for s in os.environ.get(_SEMCONV_OPT_IN, "").split(",") if s.strip()
+    ]
+    if "http" in asked or "http/dup" in asked:
+        return
+    os.environ[_SEMCONV_OPT_IN] = ",".join([*asked, "http"])
+
 
 def configure(config: TelemetryConfig) -> TelemetryConfig:
     """Install global tracer and meter providers.
 
     Call once, as early in startup as possible and before any instrumentation
-    helper. Safe to call when telemetry is disabled — it records the config
-    and returns without touching the global providers, leaving OpenTelemetry's
-    own no-op implementations in place.
+    helper: it chooses the HTTP conventions the instrumentation writes (see
+    :func:`use_stable_http_conventions`), and the first instrumentor to
+    start fixes that choice for the process. Safe to call when telemetry is
+    disabled — it records the config and returns without touching the global
+    providers, leaving OpenTelemetry's own no-op implementations in place.
 
     Args:
         config: Resolved settings, usually from
@@ -37,6 +77,7 @@ def configure(config: TelemetryConfig) -> TelemetryConfig:
     """
     global _config
     _config = config
+    use_stable_http_conventions()
 
     if not config.enabled:
         return config
